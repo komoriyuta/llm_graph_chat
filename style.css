@@ -563,12 +563,12 @@ textarea {
   display: block;
   margin: 6px 0;
 }
-.composer {
+.modelBar {
   display: flex;
   gap: 6px;
   align-items: center;
 }
-.composer #model {
+.modelBar #model {
   margin: 0;
   min-width: 0;
   max-width: none;
@@ -590,9 +590,10 @@ textarea {
 }
 #picker:not([hidden]) {
   position: absolute;
-  bottom: 68px;
-  left: 0;
-  width: 100%;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, 96vw);
   display: flex;
   flex-direction: column;
   background: white;
@@ -600,7 +601,7 @@ textarea {
   border-radius: 14px;
   box-shadow: 0 6px 26px #1233;
   border: 1px solid var(--line);
-  max-height: min(360px, 45dvh);
+  max-height: min(480px, 65dvh);
 }
 #search {
   font: inherit;
@@ -624,4 +625,93 @@ textarea {
   color: var(--accent);
   border-top: 1px solid var(--line);
   margin-top: 6px;
+}
+
+header {
+  position: relative;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: auto 1fr minmax(0, 470px) 1fr;
+}
+header b {
+  white-space: nowrap;
+}
+.modelBar {
+  min-width: 0;
+  grid-column: 3;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  background: var(--paper);
+}
+.modelBar #model {
+  background: transparent;
+  font-weight: 600;
+  padding: 5px 10px;
+}
+.modelBar #model:hover,
+.modelBar #model[aria-expanded="true"] {
+  background: var(--mint);
+}
+#model span {
+  font-weight: 400;
+  color: #60746b;
+}
+#effort {
+  border: none;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  padding: 4px;
+}
+#connect {
+  grid-column: 4;
+  background: transparent;
+  border: 1px solid var(--line);
+}
+form .line span {
+  font-size: 11px;
+  color: #6e7e74;
+}
+#results h4 {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 4px 8px;
+}
+@media (max-width: 850px) {
+  header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 5px;
+    padding: 0 6px;
+  }
+  header b {
+    display: none;
+  }
+  .modelBar {
+    grid-column: 2;
+  }
+  #connect {
+    grid-column: 3;
+    font-size: 12px;
+    padding: 6px;
+  }
+  #model span {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .modelBar {
+    gap: 1px;
+  }
+  .modelBar #model {
+    padding: 5px;
+    font-size: 12px;
+  }
+  #effort {
+    max-width: 46%;
+    font-size: 11px;
+  }
 }
