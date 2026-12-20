@@ -81,3 +81,36 @@ test("OpenAI-compatible messages, streaming and no implicit cookies", async (t) 
     ["A"],
   );
 });
+
+test("effort is omitted by default and uses each protocol's request field", async (t) => {
+  const bodies = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return new Response("data: [DONE]\n");
+  });
+  const send = (c, id, level) =>
+    Array.fromAsync(generate(c, id, ["質問"], signal, level));
+  const openai = connect("OpenAI");
+  await send(openai, "gpt-5");
+  await send(openai, "gpt-4o", "high");
+  await send(openai, "gpt-5", "low");
+  await send(connect("Claude (Anthropic)"), "claude-sonnet-4-6", "high");
+  const router = connect("OpenRouter");
+  router.efforts.set("example", ["medium"]);
+  await send(router, "example", "medium");
+  const oc = connect("OpenCode");
+  oc.routes.set("test", "generate-content");
+  oc.efforts.set("test", ["low", "high"]);
+  await send(oc, "test", "low");
+  await send(oc, "test", "medium");
+  oc.routes.set("test", "responses");
+  await send(oc, "test", "high");
+  assert.equal(bodies[0].reasoning_effort, undefined);
+  assert.equal(bodies[1].reasoning_effort, undefined);
+  assert.equal(bodies[2].reasoning_effort, "low");
+  assert.deepEqual(bodies[3].output_config, { effort: "high" });
+  assert.deepEqual(bodies[4].reasoning, { effort: "medium" });
+  assert.equal(bodies[5].generationConfig.thinkingConfig.thinkingLevel, "LOW");
+  assert.equal(bodies[6].generationConfig, undefined);
+  assert.deepEqual(bodies[7].reasoning, { effort: "high" });
+});

@@ -49,6 +49,7 @@ export function settings(name, base, key, listing = false) {
     claude: name === "Claude (Anthropic)",
     oc: name.startsWith("OpenCode"),
     routes: new Map(),
+    efforts: new Map(),
     base: url.href.replace(/\/+$/, ""),
     key,
   };
@@ -121,6 +122,28 @@ export async function models(c, signal) {
         if (!protocol) continue;
         c.routes.set(m.id, protocol);
       }
+      const info = m.capabilities?.reasoning;
+      const levels = info?.effort;
+      const flags = m.capabilities?.effort;
+      if (info?.supported === false || flags?.supported === false)
+        c.efforts.set(m.id, []);
+      else if (Array.isArray(levels))
+        c.efforts.set(
+          m.id,
+          levels.filter((x) => known.includes(x)),
+        );
+      else if (flags?.supported) {
+        const choices = known.filter((x) => flags[x]?.supported);
+        if (choices.length) c.efforts.set(m.id, choices);
+      } else if (
+        c.name === "OpenRouter" &&
+        Array.isArray(m.supported_parameters)
+      ) {
+        c.efforts.set(
+          m.id,
+          m.supported_parameters.includes("reasoning") ? standard : [],
+        );
+      }
       ids.add(m.id);
     }
     path =
@@ -130,7 +153,26 @@ export async function models(c, signal) {
   }
   return [...ids].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 }
-export async function* generate(c, model, history, signal) {
+const standard = ["low", "medium", "high"];
+const known = ["none", "minimal", ...standard, "xhigh", "max"];
+export function effortLevels(c, id) {
+  if (!c || !id) return [];
+  if (c.efforts.has(id)) return c.efforts.get(id);
+  if (c.oc) return [];
+  if (c.claude) {
+    if (/^claude-(opus-4-[56789]|sonnet-4-6|sonnet-5|opus-5)/.test(id))
+      return standard;
+    return [];
+  }
+  if (c.name === "Gemini" && /^gemini-(2\.5|3|4)/.test(id))
+    return /^gemini-3-pro/.test(id) ? ["low", "high"] : standard;
+  if (/^gpt-5/.test(id) && !/(chat|pro|codex|image|audio)/.test(id))
+    return standard;
+  if (/^(o[134](-|$)|gpt-oss-|openai\/gpt-oss-)/.test(id)) return standard;
+  if (c.name === "カスタム（OpenAI互換）") return standard;
+  return [];
+}
+export async function* generate(c, model, history, signal, effort = "") {
   const messages = history.map((content, i) => ({
     role: i % 2 ? "assistant" : "user",
     content,
@@ -158,6 +200,16 @@ export async function* generate(c, model, history, signal) {
         parts: [{ text }],
       })),
     };
+  }
+  if (effort && effortLevels(c, model).includes(effort)) {
+    if (protocol === "messages") body.output_config = { effort };
+    else if (protocol === "generate-content")
+      body.generationConfig = {
+        thinkingConfig: { thinkingLevel: effort.toUpperCase() },
+      };
+    else if (protocol === "responses" || c.name === "OpenRouter")
+      body.reasoning = { effort };
+    else body.reasoning_effort = effort;
   }
   if (c.oc) {
     const route =
