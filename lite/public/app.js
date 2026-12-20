@@ -46,7 +46,7 @@ function lock(active) {
   $("#connect").disabled = active;
   effort.disabled = active || effort.options.length < 2;
   if (active) closePicker();
-  $("#send").disabled = !model.value;
+  $("#send").disabled = active;
   $("#send").textContent = "追加";
 }
 function persist() {
@@ -271,6 +271,7 @@ function beginDraft() {
   previousView = { tx, ty, scale };
   status.textContent = "";
   $("#draftTitle").textContent = selected ? "新しい分岐" : "最初の質問";
+  closePicker();
   editor.hidden = false;
   editor.classList.toggle("linked", !!selected);
   feed.inert = true;
@@ -589,8 +590,7 @@ input.onkeydown = (e) => {
     e.key === "Enter" &&
     (e.ctrlKey || e.metaKey) &&
     !e.isComposing &&
-    !busy &&
-    model.value
+    !busy
   ) {
     e.preventDefault();
     $("form").requestSubmit();
@@ -600,7 +600,8 @@ $("form").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return busy.abort();
   const prompt = input.value.trim();
-  if (!prompt || !model.value) return;
+  if (!model.value) return openPicker();
+  if (!prompt) return input.focus();
   const parent = selected,
     messages = [prompt];
   const map = new Map(chat.nodes.map((n) => [n.id, n]));
@@ -780,7 +781,7 @@ $("#fetchModels").onclick = async () => {
       localStorage.getItem(prefix + "model:" + c.name);
     c.model = ids.includes(saved) ? saved : "";
     notice.textContent =
-      ids.length + "件を取得しました。登録後、入力欄で選べます。";
+      ids.length + "件を取得しました。登録後、画面上部で選べます。";
     $("#apply").focus();
   } catch (err) {
     if (!controller.signal.aborted) notice.textContent = err.message;
@@ -822,7 +823,8 @@ function showModels() {
         c.model = id;
         activate(c);
         closePicker();
-        input.focus();
+        if (!editor.hidden) input.focus();
+        else model.focus();
       };
       results.append(row);
     }
@@ -857,7 +859,7 @@ search.onkeydown = (e) => {
   }
 };
 document.addEventListener("pointerdown", (e) => {
-  if (!picker.contains(e.target) && e.target !== model) closePicker();
+  if (!picker.contains(e.target) && !model.contains(e.target)) closePicker();
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || dialog.open || e.isComposing) return;
@@ -876,9 +878,10 @@ $("#add").onclick = () => {
 function activate(c) {
   connection = c;
   model.value = c?.model || "";
-  model.textContent =
-    (model.value ? c.name + " / " + model.value : "モデルを選択") + " ▾";
-  model.title = model.textContent;
+  model.textContent = (model.value ? model.value : "モデルを選択") + " ▾";
+  model.title = model.value ? c.name + " / " + model.value : "モデルを選択";
+  model.setAttribute("aria-label", model.title);
+  if (model.value) model.prepend(element("span", c.name + " / "));
   const levels = effortLevels(c, model.value);
   effort.replaceChildren(
     new Option(
@@ -918,7 +921,6 @@ $("#apply").onclick = () => {
     activate(c);
     dialog.close();
     if (!value) {
-      if (editor.hidden) beginDraft();
       openPicker();
     }
   } catch (err) {

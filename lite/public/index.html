@@ -15,6 +15,38 @@
     <header>
       <button id="menu" aria-label="会話マップを開閉">☰</button
       ><b>Graph Chat</b>
+      <div
+        class="modelBar"
+        role="group"
+        aria-label="次のノードのモデルと思考設定"
+      >
+        <button
+          type="button"
+          id="model"
+          aria-expanded="false"
+          aria-controls="picker"
+        >
+          モデルを選択
+        </button>
+        <select
+          id="effort"
+          aria-label="Thinking effort（推論の強さ）"
+          title="Thinking effort（推論の強さ）"
+        >
+          <option value="">思考 · 自動</option>
+        </select>
+      </div>
+      <div id="picker" hidden>
+        <input
+          id="search"
+          type="search"
+          placeholder="プロバイダー・モデルを検索"
+          aria-label="モデル検索"
+          autocomplete="off"
+        />
+        <div id="results"></div>
+        <button id="add" type="button">＋ プロバイダーを接続</button>
+      </div>
       <button id="connect">API 接続</button>
     </header>
     <aside>
@@ -50,37 +82,10 @@
             placeholder="質問を入力…"
             aria-label="質問"
           ></textarea>
-          <div class="composer">
-            <button
-              type="button"
-              id="model"
-              aria-expanded="false"
-              aria-controls="picker"
-            >
-              モデルを選択
-            </button>
-            <select
-              id="effort"
-              aria-label="Thinking effort（推論の強さ）"
-              title="Thinking effort（推論の強さ）"
-            >
-              <option value="">思考 · 自動</option>
-            </select>
-            <button id="send" disabled>追加</button>
-          </div>
-          <div id="picker" hidden>
-            <input
-              id="search"
-              type="search"
-              placeholder="プロバイダー・モデルを検索"
-              aria-label="モデル検索"
-              autocomplete="off"
-            />
-            <div id="results"></div>
-            <button id="add" type="button">＋ プロバイダーを接続</button>
+          <div class="line">
+            <span>Ctrl / ⌘ + Enter</span><button id="send">追加</button>
           </div>
         </div>
-        <p>Ctrl / ⌘ + Enter で追加</p>
       </form>
     </main>
     <dialog aria-labelledby="settingsTitle">
