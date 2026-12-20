@@ -1,3 +1,4 @@
+export const localRelay = globalThis.location?.hostname === "127.0.0.1";
 export const presets = {
   "Claude (Anthropic)": "https://api.anthropic.com/v1",
   OpenAI: "https://api.openai.com/v1",
@@ -62,9 +63,15 @@ async function call(c, path, signal, body) {
     headers["anthropic-dangerous-direct-browser-access"] = "true";
   } else if (c.key) headers.Authorization = "Bearer " + c.key;
   if (body) headers["Content-Type"] = "application/json";
+  let endpoint = c.base + path;
+  if (body && c.oc) {
+    headers["x-opencode-session"] = c.session;
+    if (localRelay)
+      endpoint = "/opencode" + endpoint.slice("https://opencode.ai".length);
+  }
   let r;
   try {
-    r = await fetch(c.base + path, {
+    r = await fetch(endpoint, {
       method: body ? "POST" : "GET",
       headers,
       signal,
@@ -76,6 +83,13 @@ async function call(c, path, signal, body) {
     });
   } catch (err) {
     if (signal.aborted) throw Error("接続を中断しました。");
+    if (body && c.oc)
+      throw Error(
+        localRelay
+          ? "ローカルサーバーの接続を確認してください。"
+          : c.name +
+              " はブラウザから直接送信できません。ローカル版でお試しください。",
+      );
     throw Error(
       "接続できません。URL、通信環境、接続先のCORS設定を確認してください。",
     );
@@ -172,7 +186,14 @@ export function effortLevels(c, id) {
   if (c.name === "カスタム（OpenAI互換）") return standard;
   return [];
 }
-export async function* generate(c, model, history, signal, effort = "") {
+export async function* generate(
+  c,
+  model,
+  history,
+  signal,
+  effort = "",
+  session = crypto.randomUUID(),
+) {
   const messages = history.map((content, i) => ({
     role: i % 2 ? "assistant" : "user",
     content,
@@ -218,7 +239,7 @@ export async function* generate(c, model, history, signal, effort = "") {
         : protocol === "generate-content"
           ? "google/v1beta"
           : "openai/v1";
-    c = { ...c, base: c.base.slice(0, -2) + route };
+    c = { ...c, session, base: c.base.slice(0, -2) + route };
   }
   const r = await call(c, path, signal, body);
   if (r.headers.get("content-type")?.includes("application/json")) {

@@ -1,4 +1,5 @@
 import {
+  localRelay,
   presets,
   settings,
   models,
@@ -648,6 +649,7 @@ $("form").onsubmit = async (e) => {
       messages.reverse(),
       busy.signal,
       n.effort,
+      chat.id,
     )) {
       n.llmOutput += delta;
       if (!update) update = requestAnimationFrame(flush);
@@ -682,7 +684,17 @@ $("form").onsubmit = async (e) => {
     input.value = prompt;
     beginDraft();
   }
-  if (error) status.textContent = error;
+  if (error) {
+    status.textContent = error;
+    if (connection.oc && !localRelay) {
+      const help = element("a", "起動手順");
+      help.href =
+        "https://github.com/komoriyuta/llm_graph_chat/tree/main/lite#opencode";
+      help.target = "_blank";
+      help.rel = "noopener noreferrer";
+      status.append(" ", help);
+    }
+  }
 };
 const dialog = $("dialog"),
   provider = $("#provider"),
@@ -707,6 +719,10 @@ function catalog(ids) {
 function switchProvider() {
   clearDraft();
   const name = provider.value;
+  $("#ocHelp").hidden = !name.startsWith("OpenCode");
+  $("#ocHelp").textContent = localRelay
+    ? "質問はこの端末のローカルサーバー経由でOpenCodeに送信します。"
+    : "公開版では一覧の取得のみ可能です。質問の送信にはローカル版を起動してください。";
   const saved = connections.get(name);
   key.value = "";
   key.placeholder = saved?.key
@@ -718,6 +734,14 @@ function switchProvider() {
     name === "ANTS Platform"
       ? "https://ご自身のゲートウェイ/v1"
       : "https://example.com/v1";
+  if (name.startsWith("OpenCode") && !localRelay) {
+    const link = element("a", "起動手順");
+    link.href =
+      "https://github.com/komoriyuta/llm_graph_chat/tree/main/lite#opencode";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    $("#ocHelp").append(" ", link);
+  }
   $("#forget").disabled = !saved;
   if (saved) {
     draft = saved;

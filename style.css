@@ -715,3 +715,10 @@ form .line span {
     font-size: 11px;
   }
 }
+#ocHelp a,
+small a {
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  text-decoration: underline;
+}
