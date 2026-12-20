@@ -49,3 +49,18 @@ docs/lib*
 docs/README.md
 
 AGENTS.md
+/lite/.env
+
+/lite/node_modules/
+/lite/.local/
+
+# Local artifacts left by previous Flutter builds
+/android/local.properties
+/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/flutter_export_environment.sh
+/ios/Runner/GeneratedPluginRegistrant.*
+/ios/Flutter/ephemeral/
+/linux/flutter/ephemeral/
+/macos/Flutter/ephemeral/
+/windows/flutter/ephemeral/

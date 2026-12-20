@@ -1,30 +1,13 @@
-# LLM Graph Chat
+# Graph Chat
 
-FlutterベースのLLMチャットアプリケーションで、チャット履歴をグラフ構造で可視化します。
-https://komoriyuta.github.io/llm_graph_chat/
+[Web版を開く](https://komoriyuta.github.io/llm_graph_chat/)
 
-![Icon](/web/icons/Icon-192.png)
+一つの回答から複数の質問を分岐させて、別のモデルの回答を並べて比較できます。ブラウザだけで動く静的サイトです。
 
-![Application Screenshot](image.png)
+1. 右上の「API 接続」でプロバイダーを選び、ご自身のAPIキーを入力します。
+2. 「モデル一覧を取得」を押してモデルIDを選び、「このモデルを使う」を押します。
+3. 質問を送信します。カードの「ここから分岐」で返信先を選べます。送信するのは選択した枝の履歴です。別のプロバイダーに切り替えた場合、その枝の過去の会話も新しい接続先へ送信されます。
 
-## セットアップ
+サンプルはキーなしで試せます。質問部分をドラッグするとカードを移動でき、背景のドラッグで表示範囲を移動できます。ホイールや＋／−で拡大縮小します。
 
-1. 依存関係のインストール:
-```bash
-flutter pub get
-```
-
-2. コード生成の実行:
-```bash
-flutter pub run build_runner build --delete-conflicting-outputs
-```
-
-3. Gemini APIキーの設定:
-アプリ起動時に設定画面でAPIキーを入力
-
-## TODO
-- ほかのLLMへの対応
-- チャット履歴のファイル保存・書き出しなど
-- ストリーム出力
-- ノードの種類・色の追加
-- 全体的な体験の向上
+[接続方法と開発手順](lite/README.md)
