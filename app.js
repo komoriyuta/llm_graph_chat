@@ -1,8 +1,17 @@
-import { presets, settings, models, generate } from "./providers.js";
+import {
+  presets,
+  settings,
+  models,
+  generate,
+  effortLevels,
+} from "./providers.js";
 const $ = (s) => document.querySelector(s);
 const status = $("small"),
   input = $("textarea"),
   model = $("#model"),
+  effort = $("#effort"),
+  picker = $("#picker"),
+  search = $("#search"),
   feed = $("section");
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
@@ -35,8 +44,10 @@ function lock(active) {
         g.card.querySelector("button").disabled = active;
     }
   $("#connect").disabled = active;
+  effort.disabled = active || effort.options.length < 2;
+  if (active) closePicker();
   $("#send").disabled = !model.value;
-  $("#send").textContent = active ? "停止" : "送信 ↑";
+  $("#send").textContent = "追加";
 }
 function persist() {
   chat.updatedAt = now();
@@ -61,7 +72,9 @@ function createCard(g) {
   const card = (g.card = element("article", ""));
   const title = element("div", n.userInput, "question");
   const answer = element("div", n.llmOutput || "生成中…", "answer");
-  const branch = element("button", "＋ ここから分岐");
+  const branch = element("button", "＋", "branch");
+  branch.title = "ここから分岐";
+  branch.setAttribute("aria-label", "ここから分岐");
   branch.disabled = !!busy;
   branch.onclick = () => choose(g, true);
   const actions = element("div", "", "actions");
@@ -69,7 +82,7 @@ function createCard(g) {
   if (n.model) {
     const badge = element(
       "span",
-      [n.provider, n.model].filter(Boolean).join(" · "),
+      [n.provider, n.model, n.effort].filter(Boolean).join(" · "),
     );
     badge.title = badge.textContent;
     actions.append(badge);
@@ -231,9 +244,61 @@ function choose(g, focus = false) {
   if (busy) return;
   selected = g.n;
   highlight(selected);
-  status.textContent = "分岐元　" + selected.userInput.slice(0, 36);
-  if (focus) input.focus();
+  status.textContent = "";
+  if (focus) beginDraft();
 }
+const editor = $("form");
+let previousView;
+function positionDraft() {
+  if (editor.hidden || !current) return;
+  const available = feed.clientHeight - editor.offsetHeight - 60;
+  scale = Math.max(
+    0.35,
+    Math.min(1, (feed.clientWidth - 36) / W, available / H),
+  );
+  const top = Math.max(
+    44,
+    (feed.clientHeight - editor.offsetHeight + H * scale + 44) / 2,
+  );
+  editor.style.top =
+    Math.min(top, feed.clientHeight - editor.offsetHeight - 8) + "px";
+  tx = feed.clientWidth / 2 - (current.x + W / 2) * scale;
+  ty = editor.offsetTop - 44 - (current.y + H) * scale;
+  transform();
+}
+function beginDraft() {
+  if (busy) return;
+  previousView = { tx, ty, scale };
+  status.textContent = "";
+  $("#draftTitle").textContent = selected ? "新しい分岐" : "最初の質問";
+  editor.hidden = false;
+  editor.classList.toggle("linked", !!selected);
+  feed.inert = true;
+  $("#tools").hidden = true;
+  $("aside").inert = true;
+  $("#menu").disabled = true;
+  positionDraft();
+  input.focus({ preventScroll: true });
+}
+function endDraft() {
+  if (editor.hidden) return;
+  closePicker();
+  editor.hidden = true;
+  editor.style.top = "";
+  feed.inert = false;
+  $("aside").inert = false;
+  $("#menu").disabled = false;
+  $("#tools").hidden = !graph;
+  if (graph) {
+    ({ tx, ty, scale } = previousView);
+    transform();
+  }
+}
+$("#cancel").onclick = () => {
+  endDraft();
+  input.value = "";
+  status.textContent = "";
+};
 function showGraph(node, branches) {
   feed.classList.add("canvas");
   world = element("div", "", "world");
@@ -358,6 +423,10 @@ $("#layout").onclick = () => {
   fit();
 };
 new ResizeObserver(() => {
+  if (!editor.hidden) {
+    positionDraft();
+    return;
+  }
   if (!graph || !feed.clientHeight) return;
   if (viewWidth === feed.clientWidth && viewHeight === feed.clientHeight)
     return;
@@ -401,13 +470,12 @@ function render(node = null) {
   current = null;
   drag = null;
   feed.classList.remove("canvas");
+  feed.classList.toggle("empty", !node);
   $("#tools").hidden = !node;
-  if (!node)
-    feed.append(
-      element("h1", "どこから始めますか？"),
-      element("p", "回答から別の質問に分岐できます。"),
-    );
   if (!node) {
+    const first = element("button", "＋　最初の質問を追加", "first");
+    first.onclick = beginDraft;
+    feed.append(first);
     const demo = element("button", "分岐のサンプルを見る");
     demo.onclick = () => {
       const sample = blank();
@@ -456,10 +524,7 @@ function render(node = null) {
   if (matchMedia("(max-width:720px)").matches)
     document.body.classList.remove("toggle");
 
-  status.textContent = node ? "返信先　" + node.userInput.slice(0, 36) : "";
-  if (!model.value && model.selectedOptions[0]?.text === "未接続")
-    status.textContent =
-      "右上の「API 接続」からプロバイダーとモデルを選んでください。";
+  status.textContent = "";
   lock(!!busy);
 }
 function openChat(next) {
@@ -553,7 +618,9 @@ $("form").onsubmit = async (e) => {
     isCollapsed: false,
     model: model.value,
     provider: connection.name,
+    effort: effort.value,
   };
+  endDraft();
   busy = new AbortController();
   chat.nodes.push(n);
   input.value = "";
@@ -568,7 +635,10 @@ $("form").onsubmit = async (e) => {
     output.textContent = n.llmOutput;
     if (follow) output.scrollTop = output.scrollHeight;
   }
-  status.textContent = "回答を生成中…";
+  const stop = element("button", "生成を停止", "stop");
+  stop.onclick = () => busy?.abort();
+  target.card.querySelector(".actions").prepend(stop);
+  status.textContent = "";
   let error = "";
   try {
     for await (const delta of generate(
@@ -576,6 +646,7 @@ $("form").onsubmit = async (e) => {
       n.model,
       messages.reverse(),
       busy.signal,
+      n.effort,
     )) {
       n.llmOutput += delta;
       if (!update) update = requestAnimationFrame(flush);
@@ -588,6 +659,7 @@ $("form").onsubmit = async (e) => {
     cancelAnimationFrame(update);
     flush();
   }
+  stop.remove();
   busy = null;
   if (n.llmOutput) {
     if (parent) (parent.childrenIds ??= []).push(n.id);
@@ -602,14 +674,14 @@ $("form").onsubmit = async (e) => {
     }
     $("#sessions").selectedOptions[0].text = chat.title;
     lock(false);
-    status.textContent = "返信先　" + n.userInput.slice(0, 36);
+    status.textContent = "";
   } else {
     chat.nodes.pop();
     render(parent);
     input.value = prompt;
+    beginDraft();
   }
   if (error) status.textContent = error;
-  input.focus();
 };
 const dialog = $("dialog"),
   provider = $("#provider"),
@@ -648,7 +720,7 @@ function switchProvider() {
   $("#forget").disabled = !saved;
   if (saved) {
     draft = saved;
-    choice.value = saved.model;
+    choice.value = "";
     catalog(saved.ids);
   }
   if (name.startsWith("OpenCode") || name === "OpenRouter")
@@ -706,61 +778,159 @@ $("#fetchModels").onclick = async () => {
     const saved =
       connections.get(c.name)?.model ||
       localStorage.getItem(prefix + "model:" + c.name);
-    choice.value = ids.includes(saved) ? saved : "";
+    c.model = ids.includes(saved) ? saved : "";
     notice.textContent =
-      ids.length +
-      "件を取得しました。対応するチャットモデルを選択してください。";
-    choice.focus();
-    choice.select();
+      ids.length + "件を取得しました。登録後、入力欄で選べます。";
+    $("#apply").focus();
   } catch (err) {
     if (!controller.signal.aborted) notice.textContent = err.message;
   } finally {
     if (pending === controller) $("#fetchModels").disabled = false;
   }
 };
+const labels = {
+  none: "なし",
+  minimal: "最小",
+  low: "低",
+  medium: "中",
+  high: "高",
+  xhigh: "特高",
+  max: "最大",
+};
+function closePicker() {
+  picker.hidden = true;
+  model.setAttribute("aria-expanded", "false");
+}
+function showModels() {
+  const results = $("#results");
+  results.replaceChildren();
+  const terms = search.value.toLowerCase().trim().split(/\s+/);
+  for (const c of connections.values()) {
+    const matches = c.ids.filter((id) =>
+      terms.every((t) => (c.name + " " + id).toLowerCase().includes(t)),
+    );
+    if (!matches.length) continue;
+    results.append(element("h4", c.name));
+    for (const id of matches) {
+      const row = element(
+        "button",
+        id,
+        c === connection && c.model === id ? "active" : "",
+      );
+      row.type = "button";
+      row.onclick = () => {
+        c.model = id;
+        activate(c);
+        closePicker();
+        input.focus();
+      };
+      results.append(row);
+    }
+  }
+  if (!results.childElementCount)
+    results.append(
+      element(
+        "p",
+        connections.size
+          ? "一致するモデルがありません。"
+          : "接続済みのプロバイダーはありません。",
+      ),
+    );
+  results.scrollTop = 0;
+}
+function openPicker() {
+  picker.hidden = false;
+  model.setAttribute("aria-expanded", "true");
+  search.value = "";
+  showModels();
+  search.focus();
+}
+model.onclick = () => (picker.hidden ? openPicker() : closePicker());
+search.oninput = showModels;
+search.onkeydown = (e) => {
+  if (e.isComposing) return;
+  if (e.key === "Enter" || e.key === "ArrowDown") {
+    e.preventDefault();
+    const first = $("#results button");
+    if (e.key === "Enter") first?.click();
+    else first?.focus();
+  }
+};
+document.addEventListener("pointerdown", (e) => {
+  if (!picker.contains(e.target) && e.target !== model) closePicker();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || dialog.open || e.isComposing) return;
+  if (!picker.hidden) {
+    e.preventDefault();
+    closePicker();
+    model.focus();
+  } else if (!editor.hidden) $("#cancel").click();
+});
+$("#add").onclick = () => {
+  closePicker();
+  provider.value = "";
+  switchProvider();
+  dialog.showModal();
+};
 function activate(c) {
   connection = c;
-  model.replaceChildren(
-    ...(c ? c.ids.map((x) => new Option(x, x)) : [new Option("未接続", "")]),
+  model.value = c?.model || "";
+  model.textContent =
+    (model.value ? c.name + " / " + model.value : "モデルを選択") + " ▾";
+  model.title = model.textContent;
+  const levels = effortLevels(c, model.value);
+  effort.replaceChildren(
+    new Option(
+      levels.length || !model.value ? "思考 · 自動" : "思考 · 指定なし",
+      "",
+    ),
+    ...levels.map((v) => new Option("思考 · " + labels[v], v)),
   );
-  if (c) {
-    model.value = c.model;
+  if (model.value) {
     localStorage.setItem(prefix + "provider", c.name);
     localStorage.setItem(prefix + "model:" + c.name, c.model);
+    const last = localStorage.getItem(
+      prefix + "effort:" + c.name + ":" + c.model,
+    );
+    if (levels.includes(last)) effort.value = last;
   }
-  $("#connect").textContent = c?.name || "API 接続";
-  status.textContent = c
-    ? c.name + " に選択した枝の会話を送信します。"
-    : "右上の「API 接続」から接続してください。";
+  status.textContent = "";
   lock(false);
 }
+effort.onchange = () =>
+  localStorage.setItem(
+    prefix + "effort:" + connection.name + ":" + model.value,
+    effort.value,
+  );
 $("#apply").onclick = () => {
   try {
     const c = draft || read();
     if (!c.key) read();
     const value = choice.value.trim();
-    if (!value) throw Error("モデルIDを選択または入力してください。");
-    if (c.oc && !c.routes.has(value))
+    if (!value && !c.ids?.length)
+      throw Error("モデル一覧を取得するか、モデルIDを入力してください。");
+    if (value && c.oc && !c.routes.has(value))
       throw Error("モデル一覧を取得して選択してください。");
-    c.model = value;
-    c.ids = [...new Set([value, ...(c.ids || [])])];
+    c.model = value || c.model || "";
+    if (value) c.ids = [...new Set([value, ...(c.ids || [])])];
     connections.set(c.name, c);
     activate(c);
     dialog.close();
+    if (!value) {
+      if (editor.hidden) beginDraft();
+      openPicker();
+    }
   } catch (err) {
     notice.textContent = err.message;
   }
-};
-model.onchange = () => {
-  connection.model = model.value;
-  localStorage.setItem(prefix + "model:" + connection.name, model.value);
 };
 $("#forget").onclick = () => {
   const name = provider.value;
   connections.delete(name);
   localStorage.removeItem(prefix + "model:" + name);
   if (connection?.name === name) {
-    activate(null);
+    activate(connections.values().next().value || null);
     localStorage.removeItem(prefix + "provider");
   }
   switchProvider();

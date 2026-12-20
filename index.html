@@ -15,9 +15,6 @@
     <header>
       <button id="menu" aria-label="会話マップを開閉">☰</button
       ><b>Graph Chat</b>
-      <select id="model" aria-label="モデル">
-        <option value="">接続中…</option>
-      </select>
       <button id="connect">API 接続</button>
     </header>
     <aside>
@@ -39,17 +36,51 @@
         ><button id="plus" aria-label="拡大">＋</button>
         <button id="fit">全体表示</button><button id="layout">自動整列</button>
       </div>
-      <form>
-        <small role="status"></small>
+      <small role="status"></small>
+      <form hidden>
+        <div class="line">
+          <strong id="draftTitle"></strong
+          ><button type="button" id="cancel" aria-label="追加をキャンセル">
+            ✕
+          </button>
+        </div>
         <div class="box">
           <textarea
-            rows="2"
+            rows="3"
             placeholder="質問を入力…"
             aria-label="質問"
           ></textarea>
-          <button id="send" disabled>送信 ↑</button>
+          <div class="composer">
+            <button
+              type="button"
+              id="model"
+              aria-expanded="false"
+              aria-controls="picker"
+            >
+              モデルを選択
+            </button>
+            <select
+              id="effort"
+              aria-label="Thinking effort（推論の強さ）"
+              title="Thinking effort（推論の強さ）"
+            >
+              <option value="">思考 · 自動</option>
+            </select>
+            <button id="send" disabled>追加</button>
+          </div>
+          <div id="picker" hidden>
+            <input
+              id="search"
+              type="search"
+              placeholder="プロバイダー・モデルを検索"
+              aria-label="モデル検索"
+              autocomplete="off"
+            />
+            <div id="results"></div>
+            <button id="add" type="button">＋ プロバイダーを接続</button>
+          </div>
         </div>
-        <p>Ctrl / ⌘ + Enter で送信　·　履歴はこのブラウザに保存</p>
+        <p>Ctrl / ⌘ + Enter で追加</p>
       </form>
     </main>
     <dialog aria-labelledby="settingsTitle">
@@ -82,15 +113,15 @@
       </div>
       <div id="notice" role="status"></div>
       <label
-        >モデルID<input
+        >モデルID（一覧が取得できない場合）<input
           id="choice"
           list="catalog"
-          placeholder="一覧から選択、または直接入力"
+          placeholder="省略可・手動で追加"
           autocomplete="off"
           spellcheck="false"
       /></label>
       <datalist id="catalog"></datalist>
-      <button id="apply">このモデルを使う</button>
+      <button id="apply">プロバイダーを登録</button>
     </dialog>
     <script type="module" src="./app.js"></script>
   </body>
