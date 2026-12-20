@@ -114,3 +114,45 @@ test("effort is omitted by default and uses each protocol's request field", asyn
   assert.equal(bodies[6].generationConfig, undefined);
   assert.deepEqual(bodies[7].reasoning, { effort: "high" });
 });
+
+test("OpenCode relay restricts origin and destination and streams the response", async (t) => {
+  const { relay } = await import("./relay.mjs");
+  const { createServer } = await import("node:http");
+  let calls = 0,
+    origin;
+  const server = createServer((req, res) =>
+    relay(req, res, origin, async (url, opts) => {
+      calls++;
+      assert.equal(
+        url,
+        "https://opencode.ai/inference/go/openai/v1/chat/completions",
+      );
+      assert.equal(opts.headers["x-opencode-session"], "conversation-1");
+      assert.equal(opts.headers.authorization, "Bearer fake");
+      assert.equal(opts.headers.cookie, undefined);
+      assert.equal(opts.redirect, "error");
+      return new Response("data: [DONE]\n", {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }),
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  origin = "http://127.0.0.1:" + server.address().port;
+  const path = "/opencode/inference/go/openai/v1/chat/completions";
+  const send = (p, from = origin) =>
+    fetch(origin + p, {
+      method: "POST",
+      headers: {
+        origin: from,
+        authorization: "Bearer fake",
+        "x-opencode-session": "conversation-1",
+        cookie: "private=1",
+      },
+      body: "{}",
+    });
+  assert.equal((await send(path, "https://example.org")).status, 403);
+  assert.equal((await send("/opencode/other")).status, 404);
+  assert.equal(await (await send(path)).text(), "data: [DONE]\n");
+  assert.equal(calls, 1);
+});

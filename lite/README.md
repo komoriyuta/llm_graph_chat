@@ -16,3 +16,13 @@
 Node.js 24 以上でこのディレクトリから `npm start` を実行し、http://127.0.0.1:8787/ を開いてください。外部依存はありません。`npm test` は模擬APIで通信形式を確認します。
 
 GitHub Pages への配布対象は public/ のみです。flutter_service_worker.js は以前の Flutter キャッシュ制御を解除するために残しています。
+
+## OpenCode
+
+OpenCode と OpenCode Go は公開版からモデル一覧を取得できますが、生成 API がブラウザの事前確認に応答しないため、質問送信にはローカル版を使います。
+
+1. Node.js 24 以上の環境で、このリポジトリの lite ディレクトリで `npm start` を実行します。
+2. [ローカル版](http://127.0.0.1:8787/) を開き、API 接続から OpenCode または OpenCode Go のキーを入力します。公開版のキーは引き継ぎません。既存の会話は公開版で書き出し、ローカル版で読み込めます。
+3. モデル一覧を取得して登録し、画面上部でモデルを選びます。
+
+質問送信時だけ、この端末のサーバーが API キーと会話を opencode.ai の生成 API へ転送します。サーバーはキーを保存しません。[OpenCode Go の利用条件](https://opencode.ai/docs/console/go/#where-can-i-use-it)ではコーディングエージェント向けの利用が想定されています。Graph Chat は公式の動作確認済みクライアントではありません。

@@ -1,3 +1,4 @@
+import { relay } from "./relay.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 const types = {
@@ -8,6 +9,13 @@ const types = {
   "flutter_service_worker.js": "text/javascript",
 };
 createServer(async (req, res) => {
+  const origin = "http://127.0.0.1:" + req.socket.localPort;
+  if (req.headers.host !== new URL(origin).host) {
+    res.writeHead(403);
+    res.end();
+    return;
+  }
+  if (req.url.startsWith("/opencode/")) return relay(req, res, origin);
   const path = new URL(req.url, "http://127.0.0.1").pathname;
   const file = path === "/" ? "index.html" : path.slice(1);
   if (!Object.hasOwn(types, file)) {
